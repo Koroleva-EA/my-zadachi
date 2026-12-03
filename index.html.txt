@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1115">
+<title>Домашний помощник</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #1a1d24;
+    --card2: #232730;
+    --text: #f2f4f8;
+    --muted: #8b93a7;
+    --accent: #4f8cff;
+    --green: #34c759;
+    --red: #ff453a;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none;
+  }
+  body {
+    display: flex; flex-direction: column;
+    max-width: 430px; margin: 0 auto;
+    min-height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+  }
+  header {
+    padding: 16px 20px 8px;
+    font-size: 28px; font-weight: 700; letter-spacing: -0.5px;
+  }
+  header .sub { font-size: 14px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  main {
+    flex: 1; overflow-y: auto;
+    padding: 8px 16px calc(100px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+  }
+  .summary {
+    background: linear-gradient(135deg, #2b3a5e, #1a1d24);
+    border-radius: var(--radius);
+    padding: 18px; margin-bottom: 16px;
+  }
+  .summary .label { font-size: 13px; color: #b8c0d4; }
+  .summary .big { font-size: 32px; font-weight: 700; margin-top: 4px; }
+  .summary .row { display: flex; gap: 24px; margin-top: 12px; font-size: 14px; color: #b8c0d4; }
+  .card {
+    background: var(--card); border-radius: var(--radius);
+    padding: 14px 16px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .card .info { flex: 1; min-width: 0; }
+  .card .title { font-size: 16px; font-weight: 600; }
+  .card .meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .card .amount { font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .card.inactive { opacity: 0.45; }
+  .card.done .title { text-decoration: line-through; color: var(--muted); }
+  .badge {
+    display: inline-block; font-size: 11px; padding: 2px 8px;
+    border-radius: 999px; background: var(--card2); color: var(--muted); margin-left: 6px;
+  }
+  .icon-btn {
+    background: var(--card2); border: none; color: var(--text);
+    width: 36px; height: 36px; border-radius: 10px; font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .icon-btn.danger { color: var(--red); }
+  .icon-btn.ok { color: var(--green); }
+  .btn {
+    width: 100%; padding: 16px; border-radius: var(--radius);
+    border: none; background: var(--accent); color: #fff;
+    font-size: 16px; font-weight: 600; margin: 8px 0 16px;
+  }
+  .btn.secondary { background: var(--card2); color: var(--text); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 15px; }
+  .section-title {
+    font-size: 13px; color: var(--muted); font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    margin: 18px 4px 8px;
+  }
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    max-width: 430px; margin: 0 auto;
+    background: rgba(26,29,36,0.92);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-top: 0.5px solid rgba(255,255,255,0.08);
+    display: flex;
+    padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+  }
+  nav button {
+    flex: 1; background: none; border: none; color: var(--muted);
+    font-size: 10px; font-weight: 500; padding: 6px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  nav button .ic { font-size: 21px; line-height: 1; }
+  nav button.active { color: var(--accent); }
+  .sheet-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    display: none; z-index:
+
+e.tab === 'shopping') c.innerHTML = renderShopping();
+    if (state.tab === 'events') c.innerHTML = renderEvents();
+    bindActions();
+  }
+
+  function renderPayments() {
+    const active = state.payments.filter(p => p.active);
+    const monthly = active.reduce((s, p) => s + (p.period === 'year' ? p.amount / 12 : p.amount), 0);
+    const yearly = active.reduce((s, p) => s + (p.period === 'year' ? p.amount : p.amount * 12), 0);
+
+    let html = `
+      <div class="summary">
+        <div class="label">Нагрузка на бюджет</div>
+        <div class="big">${fmt(Math.round(monthly))} ₽ / мес</div>
+        <div class="row">
+          <span>В год: ${fmt(Math.round(yearly))} ₽</span>
+          <span>Активных: ${active.length}</span>
+        </div>
+      </div>
+      <button class="btn" data-add="payments">+ Добавить платёж</button>
+    `;
+
+    if (!state.payments.length) {
+      html += `<div class="empty">Пока пусто. Добавь первую подписку или платёж.</div>`;
+      return html;
+    }
+
+    state.payments
+      .slice()
+      .sort((a, b) => (a.active === b.active ? a.day - b.day : a.active ? -1 : 1))
+      .forEach(p => {
+        html += `
+          <div class="card ${p.active ? '' : 'inactive'}">
+            <div class="info">
+              <div class="title">${escapeHtml(p.name)}
+                ${p.period === 'year' ? '<span class="badge">год</span>' : ''}
+              </div>
+              <div class="meta">${p.day}-е число · ${p.active ? 'активен' : 'отключён'}</div>
+            </div>
+            <div class="amount">${fmt(p.amount)} ₽</div>
+            <button class="icon-btn" data-edit="payments:${p.id}">✎</button>
+            <button class="icon-btn danger" data-del="payments:${p.id}">✕</button>
+          </div>
+        `;
+      });
+    return html;
+  }
+
+  function renderSupplies() {
+    let html = `<button class="btn" data-add="supplies">+ Добавить запас</button>`;
+    if (!state.supplies.length) {
+      html += `<div class="empty">Добавь то, что заканчивается: крупы, химия, лекарства.</div>`;
+      return html;
+    }
+    state.supplies.forEach(s => {
+      const low = s.qty <= s.threshold;
+      html += `
+        <div class="card">
+          <div class="info">
+            <div class="title">${escapeHtml(s.name)}
+              ${low ? '<span class="badge" style="color:#ff9f0a">пора купить</span>' : ''}
+            </div>
+            <div class="meta">${escapeHtml(s.category || 'без категории')} · осталось: ${s.qty}</div>
+          </div>
+          <button class="icon-btn" data-dec="${s.id}">−</button>
+          <button class="icon-btn" data-inc="${s.id}">+</button>
+          <button class="icon-btn" data-edit="supplies:${s.id}">✎</button>
+          <button class="icon-btn danger" data-del="supplies:${s.id}">✕</button>
+        </div>
+      `;
+    });
+    return html;
+  }
+
+  function renderShopping() {
+    const active = state.shopping.filter(x => !x.done);
+    const done = state.shopping.filter(x => x.done);
+
+    let html = `<button class="btn" data-add="shopping">+ Добавить вручную</button>`;
+
+    if (!state.shopping.length) {
+      html += `<div class="empty">Список пуст. Позиции появятся здесь, когда запасы опустятся до порога, или добавь вручную.</div>`;
+      return html;
+    }
+
+    if (active.length) {
+      const grouped = {};
+      active.forEach(item => {
+        const cat = item.category || 'Разное';
+        (grouped[cat] = grouped[cat] || []).push(item);
+      });
+      Object.keys(grouped).sort().forEach(cat => {
+        html += `<div class="section-title">${escapeHtml(cat)}</div>`;
+        grouped[cat].forEach(item => {
+          html += `
+            <div class="card">
+              <button class="icon-btn ok" data-shop-done="${item.id}">✓</button>
+              <div class="info">
+                <div class="title">${escapeHtml(item.name)}</div>
+                <div class="meta">${item.source === 'supply' ? 'авто из запасов' : 'вручную'} · кол-во: ${item.qty}</div>
+              </div>
+              <button class="icon-btn" data-shop-qty="${item.id}">${item.qty}</button>
+              <button class="icon-btn dan
+
+;
+  }
+  .sheet-overlay.open { display: block; }
+  .sheet {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    max-width: 430px; margin: 0 auto;
+    background: var(--card); border-radius: 20px 20px 0 0;
+    padding: 16px 20px calc(24px + env(safe-area-inset-bottom));
+    z-index: 11; transform: translateY(100%);
+    transition: transform 0.25s ease;
+    max-height: 85vh; overflow-y: auto;
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet h3 { margin: 0 0 16px; font-size: 20px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%; padding: 14px; border-radius: 12px;
+    border: none; background: var(--card2); color: var(--text);
+    font-size: 16px; -webkit-appearance: none;
+  }
+  .sheet-actions { display: flex; gap: 10px; margin-top: 8px; }
+  .sheet-actions .btn { margin: 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div id="headerTitle">Платежи</div>
+  <div class="sub" id="headerSub">подписки и регулярные списания</div>
+</header>
+
+<main id="content"></main>
+
+<nav>
+  <button data-tab="payments" class="active"><span class="ic">💳</span>Платежи</button>
+  <button data-tab="supplies"><span class="ic">📦</span>Запасы</button>
+  <button data-tab="shopping"><span class="ic">🛒</span>Покупки</button>
+  <button data-tab="events"><span class="ic">📅</span>События</button>
+</nav>
+
+<div class="sheet-overlay" id="overlay"></div>
+<div class="sheet" id="sheet">
+  <h3 id="sheetTitle">Добавить</h3>
+  <div id="sheetFields"></div>
+  <div class="sheet-actions">
+    <button class="btn secondary" id="cancelBtn">Отмена</button>
+    <button class="btn" id="saveBtn">Сохранить</button>
+  </div>
+</div>
+
+<script>
+  const store = {
+    get(key, fallback) {
+      try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+      catch { return fallback; }
+    },
+    set(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+  };
+
+  const state = {
+    tab: 'payments',
+    payments: store.get('hp_payments', []),
+    supplies: store.get('hp_supplies', []),
+    shopping: store.get('hp_shopping', []),
+    events: store.get('hp_events', []),
+  };
+
+  const tabsMeta = {
+    payments: { title: 'Платежи', sub: 'подписки и регулярные списания' },
+    supplies: { title: 'Запасы', sub: 'что скоро закончится' },
+    shopping: { title: 'Покупки', sub: 'список на закупку' },
+    events: { title: 'События', sub: 'бытовой календарь' },
+  };
+
+  function save() {
+    store.set('hp_payments', state.payments);
+    store.set('hp_supplies', state.supplies);
+    store.set('hp_shopping', state.shopping);
+    store.set('hp_events', state.events);
+  }
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function fmt(n) { return n.toLocaleString('ru-RU'); }
+
+  // Синхронизация: запасы на пороге и ниже → в список покупок (если ещё не там)
+  function syncShoppingFromSupplies() {
+    state.supplies.forEach(s => {
+      const low = s.qty <= s.threshold;
+      const inList = state.shopping.find(x => x.sourceSupplyId === s.id && !x.done);
+      if (low && !inList) {
+        state.shopping.push({
+          id: uid(),
+          name: s.name,
+          category: s.category || '',
+          qty: 1,
+          done: false,
+          source: 'supply',
+          sourceSupplyId: s.id,
+        });
+      }
+      if (!low) {
+        // если запас пополнился — убираем автопозицию
+        state.shopping = state.shopping.filter(x => !(x.sourceSupplyId === s.id && !x.done));
+      }
+    });
+    save();
+  }
+
+  function render() {
+    const meta = tabsMeta[state.tab];
+    document.getElementById('headerTitle').textContent = meta.title;
+    document.getElementById('headerSub').textContent = meta.sub;
+    document.querySelectorAll('nav button').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === state.tab);
+    });
+
+    const c = document.getElementById('content');
+    if (state.tab === 'payments') c.innerHTML = renderPayments();
+    if (state.tab === 'supplies') c.innerHTML = renderSupplies();
+    if (stat
+
+ger" data-shop-del="${item.id}">✕</button>
+            </div>
+          `;
+        });
+      });
+    }
+
+    if (done.length) {
+      html += `<div class="section-title">Куплено</div>`;
+      done.forEach(item => {
+        html += `
+          <div class="card done">
+            <div class="info">
+              <div class="title">${escapeHtml(item.name)}</div>
+              <div class="meta">куплено</div>
+            </div>
+            <button class="icon-btn" data-shop-undo="${item.id}">↩</button>
+            <button class="icon-btn danger" data-shop-del="${item.id}">✕</button>
+          </div>
+        `;
+      });
+    }
+
+    return html;
+  }
+
+  function renderEvents() {
+    let html = `<button class="btn" data-add="events">+ Добавить событие</button>`;
+    if (!state.events.length) {
+      html += `<div class="empty">Поверка счётчиков, замена фильтров, оплата налогов.</div>`;
+      return html;
+    }
+    state.events
+      .slice()
+      .sort((a, b) => new Date(a.date) - new Date(b.date))
+      .forEach(e => {
+        html += `
+          <div class="card">
+            <div class="info">
+              <div class="title">${escapeHtml(e.name)}
+                ${e.repeat ? '<span class="badge">повтор</span>' : ''}
+              </div>
+              <div class="meta">${formatDate(e.date)} · напомнить за ${e.remind} дн.</div>
+            </div>
+            <button class="icon-btn" data-done="${e.id}">✓</button>
+            <button class="icon-btn" data-edit="events:${e.id}">✎</button>
+            <button class="icon-btn danger" data-del="events:${e.id}">✕</button>
+          </div>
+        `;
+      });
+    return html;
+  }
+
+  function formatDate(iso) {
+    const d = new Date(iso);
+    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '''
+    }[ch]));
+  }
+
+  function bindActions() {
+    document.querySelectorAll('[data-add]').forEach(btn => {
+      btn.onclick = () => openSheet(btn.dataset.add, null);
+    });
+    document.querySelectorAll('[data-edit]').forEach(btn => {
+      const [type, id] = btn.dataset.edit.split(':');
+      const item = state[type].find(x => x.id === id);
+      openSheet(type, item);
+    });
+    document.querySelectorAll('[data-del]').forEach(btn => {
+      const [type, id] = btn.dataset.del.split(':');
+      if (confirm('Удалить?')) {
+        state[type] = state[type].filter(x => x.id !== id);
+        save(); render();
+      }
+    });
+    document.querySelectorAll('[data-inc]').forEach(btn => {
+      btn.onclick = () => {
+        const s = state.supplies.find(x => x.id === btn.dataset.inc);
+        s.qty++; syncShoppingFromSupplies(); render();
+      };
+    });
+    document.querySelectorAll('[data-dec]').forEach(btn => {
+      btn.onclick = () => {
+        const s = state.supplies.find(x => x.id === btn.dataset.dec);
+        s.qty = Math.max(0, s.qty - 1); syncShoppingFromSupplies(); render();
+      };
+    });
+    document.querySelectorAll('[data-done]').forEach(btn => {
+      btn.onclick = () => {
+        const e = state.events.find(x => x.id === btn.dataset.done);
+        if (e.repeat) {
+          const d = new Date(e.date);
+          d.setMonth(d.getMonth() + Number(e.repeat));
+          e.date = d.toISOString().slice(0, 10);
+          save(); render();
+        } else {
+          if (confirm('Отметить как сделано и удалить?')) {
+            state.events = state.events.filter(x => x.id !== e.id);
+            save(); render();
+          }
+        }
+      };
+    });
+
+    // Действия со списком покупок
+    document.querySelectorAll('[data-shop-done]').forEach(btn => {
+      btn.onclick = () => {
+        const item = state.shopping.find(x => x.id === btn.dataset.shopDone);
+        item.done = true;
+        // если из запасов — пополняем запас
+        if (item.sourceSupplyId) {
+          const s = state.supplies.find(x => x.id === item.sourceSupplyId);
+          if (s) s.qty = s.threshold + 2;
+        }
+        syncShoppingFromSupplies();
+        render();
+      };
+    });
+    document.querySelectorAll('[data-shop-undo]').forEach(btn => {
+      btn.onclick = () => {
+        const item = state.shopping.find(x => x.id === btn.dataset.shopUndo);
+        item.done = false;
+        save(); render();
+      };
+    });
+    document.querySelectorAll('[data-shop-del]').forEach(btn => {
+      btn.onclick = () => {
+        state.shopping = state.shopping.filter(x => x.id !== btn.dataset.shopDel);
+        save(); render();
+      };
+    });
+    document.querySelectorAll('[data-shop-qty]').forEach(btn => {
+      btn.onclick = () => {
+        const item = state.shopping.find(x => x.id === btn.dataset.shopQty);
+        item.qty = item.qty >= 5 ? 1 : item.qty + 1;
+        save(); render();
+      };
+    });
+  }
+
+  let sheetType = null;
+  let sheetId = null;
+
+  function openSheet(type, item) {
+    sheetType = type;
+    sheetId = item ? item.id : null;
+    document.getElementById('sheetTitle').textContent = item ? 'Редактировать' : 'Добавить';
+    const f = document.getElementById('sheetFields');
+    f.innerHTML = fieldsFor(type, item || {});
+    document.getElementById('overlay').classList.add('open');
+    document.getElementById('sheet').classList.add('open');
+  }
+
+  function closeSheet() {
+    document.getElementById('overlay').classList.remove('open');
+    document.getElementById('sheet').classList.remove('open');
+  }
+
+  function fieldsFor(type, v) {
+    if (type === 'payments') return `
+      <div class="field"><label>Название</label><input id="f_name" value="${escapeHtml(v.name || '')}" placeholder="Netflix"></div>
+      <div class="field"><label>Сумма, ₽</label><input id="f_amount" type="number" value="${v.amount || ''}" placeholder="999"></div>
+      <div class="field"><label>Периодичность</label>
+        <select id="f_period">
+          <option value="month" ${v.period === 'year' ? '' : 'selected'}>Каждый месяц</option>
+          <option value="year" ${v.period === 'year' ? 'selected' : ''}>Каждый год</option>
+        </select>
+      </div>
+      <div class="field"><label>День списания</label><input id="f_day" type="number" min="1" max="31" value="${v.day || 1}"></div>
+      <div class="field"><label>Статус</label>
+        <select id="f_active">
+          <option value="1" ${v.active !== false ? 'selected' : ''}>Активен</option>
+          <option value="0" ${v.active === false ? 'selected' : ''}>Отключён</option>
+        </select>
+      </div>
+    `;
+    if (type === 'supplies') return `
+      <div class="field"><label>Название</label><input id="f_name" value="${escapeHtml(v.name || '')}" placeholder="Сахар"></div>
+      <div class="field"><label>Категория</label><input id="f_category" value="${escapeHtml(v.category || '')}" placeholder="Крупы"></div>
+      <div class="field"><label>Количество</label><input id="f_qty" type="number" min="0" value="${v.qty ?? 1}"></div>
+      <div class="field"><label>Порог «пора купить»</label><input id="f_threshold" type="number" min="0" value="${v.threshold ?? 1}"></div>
+    `;
+    if (type === 'shopping') return `
+      <div class="field"><label>Название</label><input id="f_name" value="${escapeHtml(v.name || '')}" placeholder="Хлеб"></div>
+      <div class="field"><label>Категория</label><input id="f_category" value="${escapeHtml(v.category || '')}" placeholder="Продукты"></div>
+      <div class="field"><label>Количество</label><input id="f_qty" type="number" min="1" value="${v.qty || 1}"></div>
+    `;
+    if (type === 'events') return `
+      <div class="field"><label>Название</label><input id="f_name" value="${escapeHtml(v.name || '')}" placeholder="Поверка счётчиков"></div>
+      <div class="field"><label>Дата</label><input id="f_date" type="date" value="${v.date || new Date().toISOString().slice(0, 10)}"></div>
+      <div class="field"><label>Повтор каждые N месяцев (0 — без повтора)</label><input id="f_repeat" type="number" min="0" value="${v.repeat || 0}"></div>
+      <div class="field"><label>Напомнить за N дней</label><input id="f_remind" type="number" min="0" value="${v.remind ?? 3}"></div>
+    `;
+
+return '';
+  }
+
+  function saveSheet() {
+    const type = sheetType;
+    const list = state[type];
+    const existing = sheetId ? list.find(x => x.id === sheetId) : null;
+
+    if (type === 'payments') {
+      const name = document.getElementById('f_name').value.trim();
+      const amount = Number(document.getElementById('f_amount').value);
+      if (!name || !amount) return alert('Заполни название и сумму');
+      const data = {
+        id: sheetId || uid(),
+        name, amount,
+        period: document.getElementById('f_period').value,
+        day: Number(document.getElementById('f_day').value) || 1,
+        active: document.getElementById('f_active').value === '1',
+      };
+      if (existing) Object.assign(existing, data);
+      else list.push(data);
+    }
+
+    if (type === 'supplies') {
+      const name = document.getElementById('f_name').value.trim();
+      if (!name) return alert('Введи название');
+      const data = {
+        id: sheetId || uid(),
+        name,
+        category: document.getElementById('f_category').value.trim(),
+        qty: Number(document.getElementById('f_qty').value) || 0,
+        threshold: Number(document.getElementById('f_threshold').value) || 0,
+      };
+      if (existing) Object.assign(existing, data);
+      else list.push(data);
+    }
+
+    if (type === 'shopping') {
+      const name = document.getElementById('f_name').value.trim();
+      if (!name) return alert('Введи название');
+      const data = {
+        id: sheetId || uid(),
+        name,
+        category: document.getElementById('f_category').value.trim(),
+        qty: Number(document.getElementById('f_qty').value) || 1,
+        done: existing ? existing.done : false,
+        source: 'manual',
+        sourceSupplyId: null,
+      };
+      if (existing) Object.assign(existing, data);
+      else list.push(data);
+    }
+
+    if (type === 'events') {
+      const name = document.getElementById('f_name').value.trim();
+      if (!name) return alert('Введи название');
+      const data = {
+        id: sheetId || uid(),
+        name,
+        date: document.getElementById('f_date').value,
+        repeat: Number(document.getElementById('f_repeat').value) || 0,
+        remind: Number(document.getElementById('f_remind').value) || 0,
+      };
+      if (existing) Object.assign(existing, data);
+      else list.push(data);
+    }
+
+    syncShoppingFromSupplies();
+    save(); closeSheet(); render();
+  }
+
+  document.getElementById('cancelBtn').onclick = closeSheet;
+  document.getElementById('saveBtn').onclick = saveSheet;
+  document.getElementById('overlay').onclick = closeSheet;
+
+  document.querySelectorAll('nav button').forEach(btn => {
+    btn.onclick = () => { state.tab = btn.dataset.tab; render(); };
+  });
+
+  syncShoppingFromSupplies();
+  render();
+</script>
+</body>
+</html> 10
+
+
