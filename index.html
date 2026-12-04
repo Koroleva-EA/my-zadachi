@@ -102,17 +102,16 @@
   }
   nav button .ic { font-size: 21px; line-height: 1; }
   nav button.active { color: var(--accent); }
-  
+
   /* ИСПРАВЛЕНИЕ ШТОРКИ */
   .sheet-overlay {
-    position: fixed; inset: 0; background
-rgba(0,0,0,0.5);
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
     display: block; z-index: 10;
     visibility: hidden; opacity: 0;
     transition: opacity 0.25s ease, visibility 0.25s;
   }
   .sheet-overlay.open { visibility: visible; opacity: 1; }
-  
+
   .sheet {
     position: fixed; bottom: 0; left: 0; right: 0;
     max-width: 430px; margin: 0 auto;
@@ -124,7 +123,7 @@ rgba(0,0,0,0.5);
     visibility: hidden;
   }
   .sheet.open { transform: translateY(0); visibility: visible; }
-  
+
   .sheet h3 { margin: 0 0 16px; font-size: 20px; }
   .field { margin-bottom: 14px; }
   .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
@@ -228,8 +227,7 @@ rgba(0,0,0,0.5);
     });
 
     const c = document.getElementById('content');
-    if (state.tab === 'payments') c.innerHTML = renderP
-ayments();
+    if (state.tab === 'payments') c.innerHTML = renderPayments();
     if (state.tab === 'supplies') c.innerHTML = renderSupplies();
     if (state.tab === 'shopping') c.innerHTML = renderShopping();
     if (state.tab === 'events') c.innerHTML = renderEvents();
@@ -332,7 +330,7 @@ ayments();
                 <div class="title">${escapeHtml(item.name)}</div>
                 <div class="meta">${item.source === 'supply' ? 'авто из запасов' : 'вручную'} · кол-во: ${item.qty}</div>
               </div>
-              <button class="icon-btn"data-shop-qty="${item.id}">${item.qty}</button>
+              <button class="icon-btn" data-shop-qty="${item.id}">${item.qty}</button>
               <button class="icon-btn danger" data-shop-del="${item.id}">✕</button>
             </div>
           `;
@@ -393,7 +391,7 @@ ayments();
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, ch => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '''
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[ch]));
   }
 
@@ -401,33 +399,50 @@ ayments();
     document.querySelectorAll('[data-add]').forEach(btn => {
       btn.onclick = () => openSheet(btn.dataset.add, null);
     });
+
+    // ИСПРАВЛЕНО: обработчик вешается на клик, а не выполняется сразу
     document.querySelectorAll('[data-edit]').forEach(btn => {
-      const [type, id] = btn.dataset.edit.split(':');
-      const item = state[type].find(x => x.id === id);
-      openSheet(type, item);
+      btn.onclick = () => {
+        const [type, id] = btn.dataset.edit.split(':');
+        const item = state[type].find(x => x.id === id);
+        if (item) openSheet(type, item);
+      };
     });
+
     document.querySelectorAll('[data-del]').forEach(btn => {
-      const [type, id] = btn.dataset.del.split(':');
-      if (confirm('Удалить?')) {
-        state[type] = state[type].filter(x => x.id !== id);
-        save(); render();
-      }
+      btn.onclick = () => {
+        const [type, id] = btn.dataset.del.split(':');
+        if (confirm('Удалить?')) {
+          state[type] = state[type].filter(x => x.id !== id);
+          // заодно подчистим авто-позиции в покупках
+          if (type === 'supplies') {
+            state.shopping = state.shopping.filter(x => x.sourceSupplyId !== id);
+          }
+          save(); render();
+        }
+      };
     });
+
     document.querySelectorAll('[data-inc]').forEach(btn => {
       btn.onclick = () => {
         const s = state.supplies.find(x => x.id === btn.dataset.inc);
+        if (!s) return;
         s.qty++; syncShoppingFromSupplies(); render();
       };
     });
+
     document.querySelectorAll('[data-dec]').forEach(btn => {
       btn.onclick = () => {
         const s = state.supplies.find(x => x.id === btn.dataset.dec);
+        if (!s) return;
         s.qty = Math.max(0, s.qty - 1); syncShoppingFromSupplies(); render();
       };
     });
+
     document.querySelectorAll('[data-done]').forEach(btn => {
       btn.onclick = () => {
         const e = state.events.find(x => x.id === btn.dataset.done);
+        if (!e) return;
         if (e.repeat) {
           const d = new Date(e.date);
           d.setMonth(d.getMonth() + Number(e.repeat));
@@ -445,30 +460,37 @@ ayments();
     document.querySelectorAll('[data-shop-done]').forEach(btn => {
       btn.onclick = () => {
         const item = state.shopping.find(x => x.id === btn.dataset.shopDone);
+        if (!item) return;
         item.done = true;
         if (item.sourceSupplyId) {
           const s = state.supplies.find(x => x.id === item.sourceSupplyId);
           if (s) s.qty = s.threshold + 2;
-        } syncShoppingFromSupplies();
+        }
+        syncShoppingFromSupplies();
         render();
       };
     });
+
     document.querySelectorAll('[data-shop-undo]').forEach(btn => {
       btn.onclick = () => {
         const item = state.shopping.find(x => x.id === btn.dataset.shopUndo);
+        if (!item) return;
         item.done = false;
         save(); render();
       };
     });
+
     document.querySelectorAll('[data-shop-del]').forEach(btn => {
       btn.onclick = () => {
         state.shopping = state.shopping.filter(x => x.id !== btn.dataset.shopDel);
         save(); render();
       };
     });
+
     document.querySelectorAll('[data-shop-qty]').forEach(btn => {
       btn.onclick = () => {
         const item = state.shopping.find(x => x.id === btn.dataset.shopQty);
+        if (!item) return;
         item.qty = item.qty >= 5 ? 1 : item.qty + 1;
         save(); render();
       };
@@ -491,6 +513,8 @@ ayments();
   function closeSheet() {
     document.getElementById('overlay').classList.remove('open');
     document.getElementById('sheet').classList.remove('open');
+    sheetType = null;
+    sheetId = null;
   }
 
   function fieldsFor(type, v) {
@@ -527,7 +551,7 @@ ayments();
       <div class="field"><label>Дата</label><input id="f_date" type="date" value="${v.date || new Date().toISOString().slice(0, 10)}"></div>
       <div class="field"><label>Повтор каждые N месяцев (0 — без повтора)</label><input id="f_repeat" type="number" min="0" value="${v.repeat || 0}"></div>
       <div class="field"><label>Напомнить за N дней</label><input id="f_remind" type="number" min="0" value="${v.remind ?? 3}"></div>
-`;
+    `;
     return '';
   }
 
@@ -574,8 +598,9 @@ ayments();
         category: document.getElementById('f_category').value.trim(),
         qty: Number(document.getElementById('f_qty').value) || 1,
         done: existing ? existing.done : false,
-        source: 'manual',
-        sourceSupplyId: null,
+        // ИСПРАВЛЕНО: сохраняем связь с запасом при редактировании
+        source: existing ? existing.source : 'manual',
+        sourceSupplyId: existing ? existing.sourceSupplyId : null,
       };
       if (existing) Object.assign(existing, data);
       else list.push(data);
@@ -596,7 +621,9 @@ ayments();
     }
 
     syncShoppingFromSupplies();
-    save(); closeSheet(); render();
+    save();
+    closeSheet();
+    render();
   }
 
   document.getElementById('cancelBtn').onclick = closeSheet;
