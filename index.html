@@ -77,7 +77,6 @@
     margin: 18px 4px 8px;
   }
   
-  /* Навигация */
   nav {
     position: fixed; bottom: 0; left: 0; right: 0;
     max-width: 430px; margin: 0 auto;
@@ -96,11 +95,10 @@
   nav button .ic { font-size: 21px; line-height: 1; }
   nav button.active { color: var(--accent); }
   
-  /* Шторка */
   .sheet-overlay {
     position: fixed; inset: 0; background: rgba(0,0,0,0.5);
     display: block; 
-    z-index: 1000; /* выше nav */
+    z-index: 1000;
     visibility: hidden; opacity: 0;
     transition: opacity 0.25s ease, visibility 0.25s;
   }
@@ -212,6 +210,7 @@
           name: s.name,
           category: s.category || '',
           qty: 1,
+          unit: s.unit || 'шт',
           done: false,
           source: 'supply',
           sourceSupplyId: s.id,
@@ -247,13 +246,14 @@
     }
     state.supplies.forEach(s => {
       const low = s.qty <= s.threshold;
+      const unitStr = s.unit ? ` ${s.unit}` : '';
       html += `
         <div class="card">
           <div class="info">
             <div class="title">${escapeHtml(s.name)}
               ${low ? '<span class="badge" style="color:#ff9f0a">пора купить</span>' : ''}
             </div>
-            <div class="meta">${escapeHtml(s.category || 'без категории')} · осталось: ${s.qty}</div>
+            <div class="meta">${escapeHtml(s.category || 'без категории')} · осталось: ${s.qty}${unitStr}</div>
           </div>
           <button class="icon-btn" data-dec="${s.id}">−</button>
           <button class="icon-btn" data-inc="${s.id}">+</button>
@@ -285,12 +285,13 @@
       Object.keys(grouped).sort().forEach(cat => {
         html += `<div class="section-title">${escapeHtml(cat)}</div>`;
         grouped[cat].forEach(item => {
+          const unitStr = item.unit ? ` ${item.unit}` : '';
           html += `
             <div class="card">
               <button class="icon-btn ok" data-shop-done="${item.id}">✓</button>
               <div class="info">
                 <div class="title">${escapeHtml(item.name)}</div>
-                <div class="meta">${item.source === 'supply' ? 'авто из запасов' : 'вручную'} · кол-во: ${item.qty}</div>
+                <div class="meta">${item.source === 'supply' ? 'авто из запасов' : 'вручную'} · кол-во: ${item.qty}${unitStr}</div>
               </div>
               <button class="icon-btn" data-shop-qty="${item.id}">${item.qty}</button>
               <button class="icon-btn danger" data-shop-del="${item.id}">✕</button>
@@ -482,12 +483,36 @@
       <div class="field"><label>Название</label><input id="f_name" value="${escapeHtml(v.name || '')}" placeholder="Сахар"></div>
       <div class="field"><label>Категория</label><input id="f_category" value="${escapeHtml(v.category || '')}" placeholder="Крупы"></div>
       <div class="field"><label>Количество</label><input id="f_qty" type="number" min="0" value="${v.qty ?? 1}"></div>
+      <div class="field"><label>Единица измерения</label>
+        <select id="f_unit">
+          <option value="шт" ${v.unit === 'шт' || !v.unit ? 'selected' : ''}>шт</option>
+          <option value="кг" ${v.unit === 'кг' ? 'selected' : ''}>кг</option>
+          <option value="г" ${v.unit === 'г' ? 'selected' : ''}>г</option>
+          <option value="л" ${v.unit === 'л' ? 'selected' : ''}>л</option>
+          <option value="мл" ${v.unit === 'мл' ? 'selected' : ''}>мл</option>
+          <option value="упак" ${v.unit === 'упак' ? 'selected' : ''}>упак</option>
+          <option value="пач" ${v.unit === 'пач' ? 'selected' : ''}>пач</option>
+          <option value="рул" ${v.unit === 'рул' ? 'selected' : ''}>рул</option>
+        </select>
+      </div>
       <div class="field"><label>Порог «пора купить»</label><input id="f_threshold" type="number" min="0" value="${v.threshold ?? 1}"></div>
     `;
     if (type === 'shopping') return `
       <div class="field"><label>Название</label><input id="f_name" value="${escapeHtml(v.name || '')}" placeholder="Хлеб"></div>
       <div class="field"><label>Категория</label><input id="f_category" value="${escapeHtml(v.category || '')}" placeholder="Продукты"></div>
       <div class="field"><label>Количество</label><input id="f_qty" type="number" min="1" value="${v.qty || 1}"></div>
+      <div class="field"><label>Единица измерения</label>
+        <select id="f_unit">
+          <option value="шт" ${v.unit === 'шт' || !v.unit ? 'selected' : ''}>шт</option>
+          <option value="кг" ${v.unit === 'кг' ? 'selected' : ''}>кг</option>
+          <option value="г" ${v.unit === 'г' ? 'selected' : ''}>г</option>
+          <option value="л" ${v.unit === 'л' ? 'selected' : ''}>л</option>
+          <option value="мл" ${v.unit === 'мл' ? 'selected' : ''}>мл</option>
+          <option value="упак" ${v.unit === 'упак' ? 'selected' : ''}>упак</option>
+          <option value="пач" ${v.unit === 'пач' ? 'selected' : ''}>пач</option>
+          <option value="рул" ${v.unit === 'рул' ? 'selected' : ''}>рул</option>
+        </select>
+      </div>
     `;
     if (type === 'events') return `
       <div class="field"><label>Название</label><input id="f_name" value="${escapeHtml(v.name || '')}" placeholder="Поверка счётчиков"></div>
@@ -511,6 +536,7 @@
         name,
         category: document.getElementById('f_category').value.trim(),
         qty: Number(document.getElementById('f_qty').value) || 0,
+        unit: document.getElementById('f_unit').value,
         threshold: Number(document.getElementById('f_threshold').value) || 0,
       };
       if (existing) Object.assign(existing, data);
@@ -525,6 +551,7 @@
         name,
         category: document.getElementById('f_category').value.trim(),
         qty: Number(document.getElementById('f_qty').value) || 1,
+        unit: document.getElementById('f_unit').value,
         done: existing ? existing.done : false,
         source: existing ? existing.source : 'manual',
         sourceSupplyId: existing ? existing.sourceSupplyId : null,
