@@ -42,14 +42,6 @@
     padding: 8px 16px calc(100px + env(safe-area-inset-bottom));
     -webkit-overflow-scrolling: touch;
   }
-  .summary {
-    background: linear-gradient(135deg, #2b3a5e, #1a1d24);
-    border-radius: var(--radius);
-    padding: 18px; margin-bottom: 16px;
-  }
-  .summary .label { font-size: 13px; color: #b8c0d4; }
-  .summary .big { font-size: 32px; font-weight: 700; margin-top: 4px; }
-  .summary .row { display: flex; gap: 24px; margin-top: 12px; font-size: 14px; color: #b8c0d4; }
   .card {
     background: var(--card); border-radius: var(--radius);
     padding: 14px 16px; margin-bottom: 10px;
@@ -58,7 +50,6 @@
   .card .info { flex: 1; min-width: 0; }
   .card .title { font-size: 16px; font-weight: 600; }
   .card .meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
-  .card .amount { font-size: 16px; font-weight: 600; white-space: nowrap; }
   .card.inactive { opacity: 0.45; }
   .card.done .title { text-decoration: line-through; color: var(--muted); }
   .badge {
@@ -85,6 +76,8 @@
     text-transform: uppercase; letter-spacing: 0.5px;
     margin: 18px 4px 8px;
   }
+  
+  /* Навигация */
   nav {
     position: fixed; bottom: 0; left: 0; right: 0;
     max-width: 430px; margin: 0 auto;
@@ -102,29 +95,40 @@
   }
   nav button .ic { font-size: 21px; line-height: 1; }
   nav button.active { color: var(--accent); }
-
-  /* ИСПРАВЛЕНИЕ ШТОРКИ */
+  
+  /* Шторка */
   .sheet-overlay {
     position: fixed; inset: 0; background: rgba(0,0,0,0.5);
-    display: block; z-index: 10;
+    display: block; 
+    z-index: 1000; /* выше nav */
     visibility: hidden; opacity: 0;
     transition: opacity 0.25s ease, visibility 0.25s;
   }
   .sheet-overlay.open { visibility: visible; opacity: 1; }
-
+  
   .sheet {
     position: fixed; bottom: 0; left: 0; right: 0;
     max-width: 430px; margin: 0 auto;
     background: var(--card); border-radius: 20px 20px 0 0;
     padding: 16px 20px calc(24px + env(safe-area-inset-bottom));
-    z-index: 11; transform: translateY(100%);
+    z-index: 1001; 
+    transform: translateY(100%);
     transition: transform 0.25s ease, visibility 0.25s;
-    max-height: 85vh; overflow-y: auto;
+    max-height: 85vh; 
+    display: flex; flex-direction: column;
     visibility: hidden;
   }
   .sheet.open { transform: translateY(0); visibility: visible; }
-
-  .sheet h3 { margin: 0 0 16px; font-size: 20px; }
+  
+  .sheet h3 { margin: 0 0 16px; font-size: 20px; flex-shrink: 0; }
+  
+  #sheetFields {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 8px;
+  }
+  
   .field { margin-bottom: 14px; }
   .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .field input, .field select {
@@ -132,22 +136,28 @@
     border: none; background: var(--card2); color: var(--text);
     font-size: 16px; -webkit-appearance: none;
   }
-  .sheet-actions { display: flex; gap: 10px; margin-top: 8px; }
+  
+  .sheet-actions { 
+    display: flex; gap: 10px; 
+    margin-top: 16px; 
+    flex-shrink: 0;
+    padding-top: 8px;
+    background: var(--card);
+  }
   .sheet-actions .btn { margin: 0; }
 </style>
 </head>
 <body>
 
 <header>
-  <div id="headerTitle">Платежи</div>
-  <div class="sub" id="headerSub">подписки и регулярные списания</div>
+  <div id="headerTitle">Запасы</div>
+  <div class="sub" id="headerSub">что скоро закончится</div>
 </header>
 
 <main id="content"></main>
 
 <nav>
-  <button data-tab="payments" class="active"><span class="ic">💳</span>Платежи</button>
-  <button data-tab="supplies"><span class="ic">📦</span>Запасы</button>
+  <button data-tab="supplies" class="active"><span class="ic">📦</span>Запасы</button>
   <button data-tab="shopping"><span class="ic">🛒</span>Покупки</button>
   <button data-tab="events"><span class="ic">📅</span>События</button>
 </nav>
@@ -172,29 +182,25 @@
   };
 
   const state = {
-    tab: 'payments',
-    payments: store.get('hp_payments', []),
+    tab: 'supplies',
     supplies: store.get('hp_supplies', []),
     shopping: store.get('hp_shopping', []),
     events: store.get('hp_events', []),
   };
 
   const tabsMeta = {
-    payments: { title: 'Платежи', sub: 'подписки и регулярные списания' },
     supplies: { title: 'Запасы', sub: 'что скоро закончится' },
     shopping: { title: 'Покупки', sub: 'список на закупку' },
     events: { title: 'События', sub: 'бытовой календарь' },
   };
 
   function save() {
-    store.set('hp_payments', state.payments);
     store.set('hp_supplies', state.supplies);
     store.set('hp_shopping', state.shopping);
     store.set('hp_events', state.events);
   }
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-  function fmt(n) { return n.toLocaleString('ru-RU'); }
 
   function syncShoppingFromSupplies() {
     state.supplies.forEach(s => {
@@ -227,54 +233,10 @@
     });
 
     const c = document.getElementById('content');
-    if (state.tab === 'payments') c.innerHTML = renderPayments();
     if (state.tab === 'supplies') c.innerHTML = renderSupplies();
     if (state.tab === 'shopping') c.innerHTML = renderShopping();
     if (state.tab === 'events') c.innerHTML = renderEvents();
     bindActions();
-  }
-
-  function renderPayments() {
-    const active = state.payments.filter(p => p.active);
-    const monthly = active.reduce((s, p) => s + (p.period === 'year' ? p.amount / 12 : p.amount), 0);
-    const yearly = active.reduce((s, p) => s + (p.period === 'year' ? p.amount : p.amount * 12), 0);
-
-    let html = `
-      <div class="summary">
-        <div class="label">Нагрузка на бюджет</div>
-        <div class="big">${fmt(Math.round(monthly))} ₽ / мес</div>
-        <div class="row">
-          <span>В год: ${fmt(Math.round(yearly))} ₽</span>
-          <span>Активных: ${active.length}</span>
-        </div>
-      </div>
-      <button class="btn" data-add="payments">+ Добавить платёж</button>
-    `;
-
-    if (!state.payments.length) {
-      html += `<div class="empty">Пока пусто. Добавь первую подписку или платёж.</div>`;
-      return html;
-    }
-
-    state.payments
-      .slice()
-      .sort((a, b) => (a.active === b.active ? a.day - b.day : a.active ? -1 : 1))
-      .forEach(p => {
-        html += `
-          <div class="card ${p.active ? '' : 'inactive'}">
-            <div class="info">
-              <div class="title">${escapeHtml(p.name)}
-                ${p.period === 'year' ? '<span class="badge">год</span>' : ''}
-              </div>
-              <div class="meta">${p.day}-е число · ${p.active ? 'активен' : 'отключён'}</div>
-            </div>
-            <div class="amount">${fmt(p.amount)} ₽</div>
-            <button class="icon-btn" data-edit="payments:${p.id}">✎</button>
-            <button class="icon-btn danger" data-del="payments:${p.id}">✕</button>
-          </div>
-        `;
-      });
-    return html;
   }
 
   function renderSupplies() {
@@ -400,7 +362,6 @@
       btn.onclick = () => openSheet(btn.dataset.add, null);
     });
 
-    // ИСПРАВЛЕНО: обработчик вешается на клик, а не выполняется сразу
     document.querySelectorAll('[data-edit]').forEach(btn => {
       btn.onclick = () => {
         const [type, id] = btn.dataset.edit.split(':');
@@ -414,7 +375,6 @@
         const [type, id] = btn.dataset.del.split(':');
         if (confirm('Удалить?')) {
           state[type] = state[type].filter(x => x.id !== id);
-          // заодно подчистим авто-позиции в покупках
           if (type === 'supplies') {
             state.shopping = state.shopping.filter(x => x.sourceSupplyId !== id);
           }
@@ -518,23 +478,6 @@
   }
 
   function fieldsFor(type, v) {
-    if (type === 'payments') return `
-      <div class="field"><label>Название</label><input id="f_name" value="${escapeHtml(v.name || '')}" placeholder="Netflix"></div>
-      <div class="field"><label>Сумма, ₽</label><input id="f_amount" type="number" value="${v.amount || ''}" placeholder="999"></div>
-      <div class="field"><label>Периодичность</label>
-        <select id="f_period">
-          <option value="month" ${v.period === 'year' ? '' : 'selected'}>Каждый месяц</option>
-          <option value="year" ${v.period === 'year' ? 'selected' : ''}>Каждый год</option>
-        </select>
-      </div>
-      <div class="field"><label>День списания</label><input id="f_day" type="number" min="1" max="31" value="${v.day || 1}"></div>
-      <div class="field"><label>Статус</label>
-        <select id="f_active">
-          <option value="1" ${v.active !== false ? 'selected' : ''}>Активен</option>
-          <option value="0" ${v.active === false ? 'selected' : ''}>Отключён</option>
-        </select>
-      </div>
-    `;
     if (type === 'supplies') return `
       <div class="field"><label>Название</label><input id="f_name" value="${escapeHtml(v.name || '')}" placeholder="Сахар"></div>
       <div class="field"><label>Категория</label><input id="f_category" value="${escapeHtml(v.category || '')}" placeholder="Крупы"></div>
@@ -560,21 +503,6 @@
     const list = state[type];
     const existing = sheetId ? list.find(x => x.id === sheetId) : null;
 
-    if (type === 'payments') {
-      const name = document.getElementById('f_name').value.trim();
-      const amount = Number(document.getElementById('f_amount').value);
-      if (!name || !amount) return alert('Заполни название и сумму');
-      const data = {
-        id: sheetId || uid(),
-        name, amount,
-        period: document.getElementById('f_period').value,
-        day: Number(document.getElementById('f_day').value) || 1,
-        active: document.getElementById('f_active').value === '1',
-      };
-      if (existing) Object.assign(existing, data);
-      else list.push(data);
-    }
-
     if (type === 'supplies') {
       const name = document.getElementById('f_name').value.trim();
       if (!name) return alert('Введи название');
@@ -598,7 +526,6 @@
         category: document.getElementById('f_category').value.trim(),
         qty: Number(document.getElementById('f_qty').value) || 1,
         done: existing ? existing.done : false,
-        // ИСПРАВЛЕНО: сохраняем связь с запасом при редактировании
         source: existing ? existing.source : 'manual',
         sourceSupplyId: existing ? existing.sourceSupplyId : null,
       };
